@@ -74,7 +74,7 @@ def ollama(prompt: str, system: str = "", timeout: int = 120) -> str:
 
 def get_recent_videos(hours: int = 24) -> list[dict]:
     import yt_dlp
-    cutoff = datetime.now(timezone.utc) - timedelta(hours=hours)
+    cutoff_date = (datetime.now(timezone.utc) - timedelta(hours=hours)).date()
     dateafter = (datetime.now() - timedelta(hours=hours)).strftime("%Y%m%d")
     ydl_opts = {
         "quiet": True, "no_warnings": True,
@@ -98,7 +98,7 @@ def get_recent_videos(hours: int = 24) -> list[dict]:
                         continue
                     pub = datetime.strptime(upload_date, "%Y%m%d").replace(tzinfo=timezone.utc)
                     duration = entry.get("duration") or 0
-                    if pub >= cutoff and duration <= 600:
+                    if pub.date() >= cutoff_date and duration <= 900:
                         videos.append({
                             "channel": channel_name,
                             "title": entry.get("title", "Untitled"),
@@ -333,10 +333,229 @@ tags: [ai-news, trends]
     return trend_file, list(trending.keys())
 
 
+# ── Daily Note Creator ────────────────────────────────────────────────────────
+
+def create_daily_note():
+    today = datetime.now()
+    date_str = today.strftime("%Y-%m-%d")
+    day_name = today.strftime("%A")
+    week_num = today.strftime("%W")
+    yesterday = (today - timedelta(days=1)).strftime("%Y-%m-%d")
+    tomorrow = (today + timedelta(days=1)).strftime("%Y-%m-%d")
+
+    daily_notes_path = VAULT_PATH / "010 Daily Notes"
+    daily_notes_path.mkdir(parents=True, exist_ok=True)
+    note_path = daily_notes_path / f"{date_str}.md"
+
+    if note_path.exists():
+        print(f"  Daily note already exists: {date_str}.md")
+        return note_path
+
+    content = f"""---
+date: {date_str}
+day: {day_name}
+week: W{week_num}
+hijri:
+tags: [daily]
+---
+
+# {date_str} — {day_name}
+
+---
+
+## 🌅 Morning Intention
+> بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ
+> My main goal today:
+
+---
+
+## 🕌 Daily Prayers
+
+**Fajr** — Time: ___
+- [ ] 🕌 Prayed in Mosque
+- [ ] ✅ Done
+
+**Dhuhr** — Time: ___
+- [ ] 🕌 Prayed in Mosque
+- [ ] ✅ Done
+
+**Asr** — Time: ___
+- [ ] 🕌 Prayed in Mosque
+- [ ] ✅ Done
+
+**Maghrib** — Time: ___
+- [ ] 🕌 Prayed in Mosque
+- [ ] ✅ Done
+
+**Isha** — Time: ___
+- [ ] 🕌 Prayed in Mosque
+- [ ] ✅ Done
+
+---
+
+## 📖 Quran & Adhkar
+
+- [ ] 📖 Quran Wird — Pages read: ___
+- [ ] 🌄 Adhkar Sabah (Morning Remembrance)
+- [ ] 🌇 Adhkar Masaa (Evening Remembrance)
+- [ ] 🌙 Adhkar before Sleep
+
+---
+
+## 🔁 Fasting Tracker
+
+- [ ] 💚 Fasting today (Monday / Thursday / Ayyam al-Beed)
+
+> Ayyam al-Beed = 13th, 14th, 15th of the Hijri month
+
+---
+
+## ✅ Top 3 Priorities Today
+
+- [ ] 🔴
+- [ ] 🟡
+- [ ] 🟢
+
+---
+
+## 📋 Tasks
+
+### 💼 Work & Course
+- [ ] 📚 Course study session → Course: ___
+- [ ]
+- [ ]
+
+### 🏠 Personal
+- [ ]
+- [ ]
+
+---
+
+## 🏃 Sport
+> Friday / Saturday / Sunday only
+
+- [ ] 🏋️ Sport session done
+- Type: ___
+- Duration: ___
+
+---
+
+## 📵 Habit Tracker — Things to AVOID
+
+**📱 Social Media (limit 30 min)**
+- [ ] ✅ Avoided
+- [ ] ❌ Relapsed
+
+**▶️ YouTube (non-learning)**
+- [ ] ✅ Avoided
+- [ ] ❌ Relapsed
+
+**🍔 Fast Food**
+- [ ] ✅ Avoided
+- [ ] ❌ Relapsed
+
+**❓ Other: ___**
+- [ ] ✅ Avoided
+- [ ] ❌ Relapsed
+
+---
+
+## 💼 Work Log
+
+### 📅 Meetings
+-
+
+### 🔨 What I Worked On
+-
+
+### 🚧 Blockers
+-
+
+---
+
+## 📚 Certification Study
+
+- [ ] Study session today — Cert: ___ | Topics: ___ | Duration: ___
+- [ ] Practice questions done: ___ / ___
+- [ ] Watched video: ___
+
+> 🔗 [[070 Certifications/In Progress/AZ-900 Study Tracker|AZ-900 Study Tracker]]
+
+---
+
+## 🧠 Learning & AI Notes
+> What did I learn today?
+
+-
+
+### 🔗 Related Notes
+-
+
+---
+
+## 📊 End of Day Review
+
+**Energy level:** ⭐⭐⭐⭐⭐
+
+**What went well:**
+-
+
+**What could be better:**
+-
+
+**Carry over to tomorrow:**
+- [ ]
+
+---
+
+## 💭 Thoughts & Ideas
+
+-
+
+---
+
+## 🇬🇧 English Learning
+
+### Free Practice
+- [ ] Watch 1 YouTube lesson (English with James / English with Lucy / Vanessa)
+- [ ] 15 min HelloTalk conversation with a native speaker
+- [ ] 10 min ChatGPT voice mode practice
+
+### Paid Session
+- [ ] iTalki / Cambly / Preply lesson scheduled:
+- [ ] Topic to prepare:
+
+### Today's Notes
+- New words learned:
+- Expressions to remember:
+- Mistakes to fix:
+
+### Reflection
+- Confidence level today (1–5):
+- What went well:
+- What to improve tomorrow:
+
+---
+
+## 🤲 Evening Dua
+> اللَّهُمَّ بِكَ أَمْسَيْنَا، وَبِكَ أَصْبَحْنَا، وَبِكَ نَحْيَا، وَبِكَ نَمُوتُ، وَإِلَيْكَ الْمَصِيرُ
+
+---
+
+*Yesterday → [[{yesterday}]] | Tomorrow → [[{tomorrow}]]*
+"""
+    note_path.write_text(content, encoding="utf-8")
+    print(f"  Created daily note: {date_str}.md")
+    return note_path
+
+
 # ── Main ──────────────────────────────────────────────────────────────────────
 
 def main():
     print(f"[{datetime.now().strftime('%Y-%m-%d %H:%M')}] Starting daily YouTube summary...")
+
+    print("Creating today's daily note...")
+    create_daily_note()
 
     try:
         urllib.request.urlopen("http://localhost:11434", timeout=5)
@@ -355,7 +574,7 @@ def main():
     for video in videos:
         try:
             title_display = video["title"][:55].encode("ascii", "replace").decode()
-            print(f"  → {video['channel']}: {title_display}...")
+            print(f"  -> {video['channel']}: {title_display}...")
 
             summary, key_points = summarize_video(video)
             topics = extract_topics(video, summary, key_points)
